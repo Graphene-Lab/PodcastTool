@@ -121,6 +121,7 @@ public class PodcastTool : BaseAgentTool, IFileTool
             var scriptPath = Path.Combine(dir, fileBase + ".md");
             File.WriteAllText(scriptPath, script);
             GitSupport.Snapshot(scriptPath, $"PodcastTool: script for '{topic}'");
+            FileEvents.Raise(nameof(PodcastTool), FileChangeKind.Created, scriptPath, topic);
 
             var mp3Agent = "";
             var feedAgent = "";
@@ -137,9 +138,11 @@ public class PodcastTool : BaseAgentTool, IFileTool
                 {
                     GitSupport.Snapshot(mp3Path, $"PodcastTool: audio for '{topic}'");
                     mp3Agent = SandboxPath.ToAgent(mp3Path);
+                    FileEvents.Raise(nameof(PodcastTool), FileChangeKind.Created, mp3Path, topic);
 
                     // The podcast RSS feed: one <item> per episode, appended/updated next to
                     // the MP3s (channel metadata from podcast.json when present).
+                    var feedExisted = File.Exists(Path.Combine(dir, "feed.xml"));
                     var feedPath = PodcastFeed.Update(dir,
                         new PodcastFeedEntry(
                             Title: $"Episodio {CountEpisodes(dir) + 1}: {topic}",
@@ -150,6 +153,8 @@ public class PodcastTool : BaseAgentTool, IFileTool
                         podcastTitle: string.IsNullOrWhiteSpace(podcastName) ? topic : podcastName,
                         language: lang);
                     GitSupport.Snapshot(feedPath, $"PodcastTool: feed for '{topic}'");
+                    FileEvents.Raise(nameof(PodcastTool),
+                        feedExisted ? FileChangeKind.Modified : FileChangeKind.Created, feedPath, topic);
                     feedAgent = SandboxPath.ToAgent(feedPath);
                 }
                 else
