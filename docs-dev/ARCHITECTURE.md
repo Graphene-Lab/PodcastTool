@@ -136,7 +136,10 @@ If the brief call fails, the fallback is the deduplicated raw material capped at
 
 - Every act prompt carries the full narrative style spec (hook, short sentences, explicit
   irony markers, `[pausa musicale]`/`[breve silenzio]` cues every 150-200 characters, no
-  bullets/emoji), the act title + beats + the DETERMINISTIC target length, and — except for
+  bullets/emoji, and the rule that only the narration is output — no explanations, no
+  greetings, no sign-offs: the model used to narrate its own delivery ("episode created as
+  requested, N characters") and the voice read it aloud), the act title + beats + the
+  DETERMINISTIC target length, and — except for
   act 1 — the last 300 characters of the previous act as a **seam** so the transition reads
   as one story.
 - **Episode duration is deterministic** (`PodcastConfig`/`PodcastLengths`): the user sets

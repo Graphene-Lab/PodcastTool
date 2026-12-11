@@ -10,7 +10,9 @@ namespace AIOrchestrator.API;
 /// TTS and the mixing; emoji are removed deterministically.</summary>
 internal static class PodcastScript
 {
-    /// <summary>The full narrative style spec given to the model on every act.</summary>
+    /// <summary>The full narrative style spec given to the model on every act. The last bullet
+    /// exists because the model rarely (but audibly) narrated its own delivery — "episode
+    /// created as requested, N characters" — inside the act it was writing.</summary>
     private const string StyleSpec = """
         Write the script for a podcast episode of about thirty minutes, meant to be read by a text-to-speech voice.
         The style must be narrative and engaging, structured as a dramatic arc — never as a list of facts.
@@ -28,6 +30,7 @@ internal static class PodcastScript
         - Speak as if to a single person: conversational and intimate, without imitating human improvisation.
         - Every sentence must be clear and self-contained: a synthetic voice cannot fix ambiguity with intonation.
         - NO bullet lists, NO numbered lists, NO markdown headings, NO bold, NO emoji, NO links: pure continuous prose with the [markers] only.
+        - Output only the final answer: no explanations, no greetings, no sign-offs.
         """;
 
     /// <summary>Writes the episode body act by act. The per-act lengths are DETERMINISTIC
