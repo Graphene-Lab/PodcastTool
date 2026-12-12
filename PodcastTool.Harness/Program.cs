@@ -157,6 +157,18 @@ static void RunSelftest(PodcastTool tool)
     Console.WriteLine($"  markers kept: {filtered.Contains("[SIGLA]")}");
     Console.WriteLine($"  quotes kept: {filtered.Contains('\"')}");
 
+    Console.WriteLine("── SELFTEST: repetition collapse ──");
+    var passage = """
+        Il ritmo è vertiginoso. Non parliamo di mesi, parliamo di giorni. [pausa musicale]
+        Ogni laboratorio lancia il suo modello nuovo prima che il caffè si raffreddi.
+        L'anno scorso era una novità, quest'anno è la normalità.
+        """;
+    var looped = $"{passage} {passage} {passage} E qui la storia cambia davvero.";
+    var collapsed = PodcastScript.CollapseRepeats(looped);
+    Console.WriteLine($"CollapseRepeats: {looped.Length} -> {collapsed.Length} chars");
+    Console.WriteLine($"  one copy kept: {collapsed.Split("Il ritmo è vertiginoso.").Length - 1 == 1}");
+    Console.WriteLine($"  the new ending kept: {collapsed.Contains("E qui la storia cambia davvero.")}");
+
     Console.WriteLine("── SELFTEST: audio pipeline (intro→jingle→body + ducked bed + MP3) ──");
     var shortIntro = "Benvenuti al Podcast Tool. Oggi parliamo di intelligenza artificiale.";
     var shortBody = """

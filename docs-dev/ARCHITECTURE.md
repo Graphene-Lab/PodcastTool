@@ -136,12 +136,22 @@ If the brief call fails, the fallback is the deduplicated raw material capped at
 
 - Every act prompt carries the full narrative style spec (hook, short sentences, explicit
   irony markers, `[pausa musicale]`/`[breve silenzio]` cues every 150-200 characters, no
-  bullets/emoji, and the rule that only the narration is output — no explanations, no
-  greetings, no sign-offs: the model used to narrate its own delivery ("episode created as
-  requested, N characters") and the voice read it aloud), the act title + beats + the
+  bullets/emoji, no repetition — "never repeat a sentence or a point already made", and the
+  rule that only the narration is output — no explanations, no greetings, no sign-offs: the
+  model used to narrate its own delivery ("episode created as requested, N characters") and
+  the voice read it aloud), the act title + beats + the
   DETERMINISTIC target length, and — except for
   act 1 — the last 300 characters of the previous act as a **seam** so the transition reads
   as one story.
+- **Repeated passages are collapsed deterministically** (`PodcastScript.CollapseRepeats`): a
+  small model can fall into a loop and re-emit the same block until the token cap — measured
+  2026-12-12 on a scheduled episode, 63% of the 57,000-character body was duplicated text and
+  the audio said the same minutes ten times. A passage is a run of at least 3 consecutive
+  sentences covering at least 200 characters; its first occurrence stays, the later copies
+  are dropped (the drop is logged per act). Only duplicated text goes: the narrative is
+  never cut for length. The old style bullet "repeat key concepts with slightly different
+  words a few minutes apart" was removed — it invited both the conceptual repeats and the
+  literal loop.
 - **Episode duration is deterministic** (`PodcastConfig`/`PodcastLengths`): the user sets
   only `durationMinutes` in `podcast.json` (default 30); the act count (round
   (duration−2)/9.333, clamped [3,6]), the equal per-act character target (actsMinutes × 833 /

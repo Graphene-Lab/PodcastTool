@@ -26,7 +26,7 @@ internal static class PodcastScript
         - Insert musical or silence cues like [pausa musicale] or [breve silenzio] every 150-200
           characters of speech (about every 10-12 seconds) to break the artificial voice flow —
           the cues are a REQUIREMENT, place them densely and regularly.
-        - Repeat key concepts with slightly different words a few minutes apart to emphasize them.
+        - Never repeat a sentence or a point already made: every passage adds something new.
         - Speak as if to a single person: conversational and intimate, without imitating human improvisation.
         - Every sentence must be clear and self-contained: a synthetic voice cannot fix ambiguity with intonation.
         - NO bullet lists, NO numbered lists, NO markdown headings, NO bold, NO emoji, NO links: pure continuous prose with the [markers] only.
@@ -91,7 +91,7 @@ internal static class PodcastScript
                 Log.LogStep($"PodcastScript: act {act.Act} failed — {(error is int h ? $"HTTP {h}" : "empty response")}");
                 return null;
             }
-            text = TrimToSentenceEnd(text.Trim());
+            text = CollapseRepeats(TrimToSentenceEnd(text.Trim()));
             if (i > 0) sb.Append('\n').Append(markers[i]).Append('\n');
             else sb.Append(markers[i]).Append('\n');
             sb.Append(text);
@@ -133,7 +133,7 @@ internal static class PodcastScript
                 if (err == null && !string.IsNullOrWhiteSpace(enriched))
                 {
                     var before = MeasureAct(body, i);
-                    body = ReplaceAct(body, i, StripActMarkers(enriched.Trim()));
+                    body = ReplaceAct(body, i, CollapseRepeats(StripActMarkers(enriched.Trim())));
                     Log.LogStep($"PodcastScript: act {act.Act} enriched {before:N0} → {MeasureAct(body, i):N0} chars");
                     expanded = true;
                 }
@@ -369,6 +369,64 @@ internal static class PodcastScript
         var cut = text.LastIndexOfAny(['.', '!', '?']);
         return cut >= text.Length / 2 ? text[..(cut + 1)] : text;
     }
+
+    /// <summary>A repeated passage: at least <see cref="RepeatMinSentences"/> consecutive
+    /// sentences covering at least <see cref="RepeatMinChars"/> characters. A shorter refrain
+    /// ("Astrale. Futuro.") is style, not a loop, and stays.</summary>
+    private const int RepeatMinSentences = 3;
+    private const int RepeatMinChars = 200;
+
+    /// <summary>Drops the passages the writer repeated verbatim: the first occurrence stays,
+    /// the later copies go. A small model can fall into a loop and re-emit the same block until
+    /// the token cap — measured 2026-12-12 on a scheduled episode: 63% of the 57,000-character
+    /// body was duplicated text, and the audio said the same minutes ten times. Only duplicated
+    /// text is removed, so the narrative is never cut for length.</summary>
+    internal static string CollapseRepeats(string text)
+    {
+        var units = Regex.Split(text, @"(?<=[.!?…])\s+").Where(u => u.Length > 0).ToList();
+        if (units.Count < RepeatMinSentences * 2) return text;
+        var keys = units.Select(SentenceKey).ToArray();
+        var starts = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+        var kept = new List<string>(units.Count);
+        var dropped = 0;
+        for (int i = 0; i < units.Count; i++)
+        {
+            var run = 0;
+            if (starts.TryGetValue(keys[i], out var candidates))
+            {
+                foreach (var j in candidates)
+                {
+                    var len = 0;
+                    while (i + len < units.Count && j + len < i && keys[i + len] == keys[j + len]) len++;
+                    if (len > run && Chars(units, i, len) >= RepeatMinChars) run = len;
+                }
+            }
+            if (run >= RepeatMinSentences)
+            {
+                dropped += Chars(units, i, run);
+                i += run - 1;
+                continue;
+            }
+            kept.Add(units[i]);
+            if (!starts.TryGetValue(keys[i], out var list)) starts[keys[i]] = list = [];
+            list.Add(i);
+        }
+        if (dropped == 0) return text;
+        Log.LogStep($"PodcastScript: dropped {dropped:N0} chars of text the writer repeated ({units.Count - kept.Count} repeated sentences)");
+        return string.Join(" ", kept);
+    }
+
+    private static int Chars(List<string> units, int start, int count)
+    {
+        var total = 0;
+        for (int k = start; k < start + count && k < units.Count; k++) total += units[k].Length;
+        return total;
+    }
+
+    /// <summary>Sentence comparison key: case, punctuation and spacing folded, so a passage
+    /// repeated with a different punctuation is still recognized.</summary>
+    private static string SentenceKey(string sentence) =>
+        Regex.Replace(sentence.ToLowerInvariant(), @"\W+", " ").Trim();
 
     private static string Ordinal(int n) => n switch { 1 => "first", 2 => "second", 3 => "third", _ => n + "th" };
 
