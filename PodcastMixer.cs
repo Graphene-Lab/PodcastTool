@@ -22,6 +22,13 @@ internal static partial class PodcastMixer
     private const float BackgroundWhileSpeaking = 0.05f;
     private const float BackgroundInPause = 0.12f;
 
+    // The pacing is OURS, not the model's: the script asks for no cues at all and the silence
+    // is inserted here at fixed points, so the same text always sounds the same and a model
+    // that overdoes the cues (the 2026-12-13 episode carried one every 8 words, four times
+    // what the old spec asked) cannot make the episode unlistenable.
+    private const double SentenceGapSeconds = 0.22;
+    private const double ParagraphGapSeconds = 0.6;
+
     /// <summary>Mixes the episode (intro → jingle → body) and encodes the MP3. Returns false
     /// when the TTS engine or the music assets are unavailable (LastError explains why);
     /// <paramref name="durationSeconds"/> receives the actual audio length (mixing + silences,
@@ -84,10 +91,29 @@ internal static partial class PodcastMixer
             if (marker.Success)
             {
                 var name = marker.Groups[1].Value.Trim().ToLowerInvariant();
+                // Structural markers are language-neutral: [ACT 1], [JINGLE], [OUTRO]. The
+                // Italian names are kept as aliases so an episode written before the rename
+                // still mixes with the pauses it was produced with.
                 switch (name)
                 {
+                    case "jingle":
                     case "sigla":
                         AppendSilence(0.8);   // the jingle is placed by the mixer, not the marker
+                        break;
+                    case "act 1":
+                    case "act 2":
+                    case "act 3":
+                    case "act 4":
+                    case "act 5":
+                    case "act 6":
+                    case "primo atto":
+                    case "secondo atto":
+                    case "terzo atto":
+                    case "quarto atto":
+                    case "quinto atto":
+                    case "sesto atto":
+                    case "outro":
+                        AppendSilence(1.0);
                         break;
                     case "pausa musicale":
                         AppendSilence(0.8);
@@ -95,19 +121,21 @@ internal static partial class PodcastMixer
                     case "breve silenzio":
                         AppendSilence(0.4);
                         break;
-                    case "primo atto":
-                    case "secondo atto":
-                    case "terzo atto":
-                    case "outro":
-                        AppendSilence(1.0);
-                        break;
                     default:
                         AppendSilence(0.3);
                         break;
                 }
                 continue;
             }
-            AppendPcm(Speak(token, lang));
+            // A blank line is a paragraph: speak each one and leave a longer breath between
+            // them, so the structure the writer produced survives into the audio.
+            var paragraphs = Regex.Split(token, @"\r?\n\s*\r?\n")
+                .Where(p => !string.IsNullOrWhiteSpace(p)).ToList();
+            for (int p = 0; p < paragraphs.Count; p++)
+            {
+                AppendPcm(Speak(paragraphs[p], lang));
+                if (p < paragraphs.Count - 1) AppendSilence(ParagraphGapSeconds);
+            }
         }
 
         // 1b) The closing stinger: a short final musical hit right after the outro speech
@@ -239,14 +267,25 @@ internal static partial class PodcastMixer
         // binding the host's VoiceConversation helpers here broke older plugin builds when
         // their signatures drifted (MissingMethodException at mix time).
         var pcm = new List<byte>();
-        foreach (var sentence in PodcastTts.SplitSpeakable(text))
+        var sentences = PodcastTts.SplitSpeakable(text).ToList();
+        for (int i = 0; i < sentences.Count; i++)
         {
-            var bytes = PodcastTts.SynthesizePcm(sentence, lang);
+            var bytes = PodcastTts.SynthesizePcm(sentences[i], lang);
             if (bytes != null && bytes.Length > 0) pcm.AddRange(bytes);
+            // A fixed breath between sentences: the punctuation inside a sentence is the
+            // engine's job, the gap between two separately synthesized sentences is ours.
+            if (i < sentences.Count - 1) pcm.AddRange(Silence(SentenceGapSeconds));
             if (++_sentencesDone % 20 == 0)
                 Log.LogStep($"PodcastMixer: synthesized {_sentencesDone} sentences ({_speakWatch.Elapsed.TotalSeconds:F0}s)");
         }
         return pcm.ToArray();
+    }
+
+    /// <summary>int16 mono silence at the TTS sample rate, for the gaps between sentences.</summary>
+    private static byte[] Silence(double seconds)
+    {
+        var samples = (int)(seconds * PodcastTts.SampleRate);
+        return new byte[samples * 2];
     }
 
     /// <summary>Encodes a 48 kHz stereo 16-bit WAV to MP3 with GroovyMp3 (pure managed LAME

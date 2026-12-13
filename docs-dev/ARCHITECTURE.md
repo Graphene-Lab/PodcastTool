@@ -135,7 +135,8 @@ If the brief call fails, the fallback is the deduplicated raw material capped at
 `PodcastScript.Generate` writes each act in a separate LLM call:
 
 - Every act prompt carries the full narrative style spec (hook, short sentences, explicit
-  irony markers, `[pausa musicale]`/`[breve silenzio]` cues every 150-200 characters, no
+  irony markers, punctuation that does the pacing — the script carries **no cues at all**: the
+  silences are inserted by the mixer deterministically, see §7 — no
   bullets/emoji, no repetition — "never repeat a sentence or a point already made", and the
   rule that only the narration is output — no explanations, no greetings, no sign-offs: the
   model used to narrate its own delivery ("episode created as requested, N characters") and
@@ -169,9 +170,12 @@ If the brief call fails, the fallback is the deduplicated raw material capped at
 - Every act prompt and the intro state **today's date** (UTC) as the temporal reference — the
   writer must know whether an event "on 28 August" is today, past or upcoming; the planner and
   the brief already carry it.
-- The act markers (`[PRIMO ATTO]`, `[SECONDO ATTO]`, … up to `[SESTO ATTO]`) are inserted
+- The act markers (`[ACT 1]`, `[ACT 2]`, … up to `[ACT 6]`) are inserted
   deterministically by the code, not requested from the model; the measurement/extraction
-  helpers discover them from the body, so any act count works.
+  helpers discover them from the body, so any act count works. The label is
+  **language-neutral on purpose**: it is a structural token the mixer reads and never speaks,
+  so it must not carry a language (`[PRIMO ATTO]` was the old form and still mixes as an
+  alias).
 - After all acts, the length is measured per act (markers excluded). Acts below 80% of
   their target are **expanded inline** ("add narrative considerations that deepen the
   existing beats") — a bounded fallback, at most two rounds, per-act and anchored to the
@@ -189,7 +193,7 @@ The intro is generated **after** the body, in a separate short LLM call (3-5 sen
 given) and announces the themes that the body **actually** covers (the prompt receives the
 body's opening). This ordering guarantees the announcement cannot diverge from the content.
 
-The saved `.md` script is: `intro` + `[SIGLA]` + `body`.
+The saved `.md` script is: `intro` + `[JINGLE]` + `body` + `[OUTRO]` + `outro`.
 
 ## 7. Phase 6 — The audio pipeline (deterministic mix + MP3)
 
@@ -202,7 +206,15 @@ apostrophe variant → U+0027 — verified: the typographic ’ breaks the Itali
 "l'amico", the ASCII apostrophe elides correctly) plus the speakable pipeline. The engine
 tries the CUDA provider first and falls back to CPU automatically (it works on machines with
 and without a CUDA GPU — see `AIOrchestrator/docs/TTS-CUDA-ACCELERATION.md` for the install
-and the PATH settings). The body's `[markers]` become silences (0.4-1.0 s) instead of speech.
+and the PATH settings). The silences are the mixer's, not the model's: **0.22 s between two
+sentences**, **0.6 s between two paragraphs** (a blank line in the body), **1.0 s at an act
+marker** and at `[OUTRO]`, 0.8 s at `[JINGLE]`. Any other `[...]` token is consumed and
+turned into 0.3 s, so a stray cue is never read aloud. This replaced the model-written cues
+(`[pausa musicale]`/`[breve silenzio]`): on 2026-12-13 the episode carried **257 of them over
+2,138 words — one every 8 words, four times the density the spec asked for** — and the result
+was unlistenable, with a pause inside almost every sentence. The punctuation inside a sentence
+is the engine's job; the gap between two separately synthesized sentences is ours, and it is
+now the same for every episode regardless of the model.
 
 **Benchmark (GTX 1650 Ti, i7-10750H, 2026-08-28)** — long-form synthesis (356 s of audio):
 CPU (default 8 threads) x2.12 realtime; **CUDA (12.8 + cuDNN 9.7) x3.20 realtime** (~1.5x
@@ -270,7 +282,7 @@ bulky WAV intermediate is deleted after encoding.
 
 ```
 /podcast/{podcastName-or-topic}/
-    {topic}-{date}.md      # intro + [SIGLA] + body (the script)
+    {topic}-{date}.md      # intro + [JINGLE] + body + [OUTRO] + outro (the script)
     {topic}-{date}.mp3     # the audio deliverable (the agent attaches it to the reply)
 ```
 

@@ -23,13 +23,10 @@ internal static class PodcastScript
         - Make irony and self-irony explicit with phrases like "as absurd as it sounds" or "picture the scene".
         - Write rhetorical questions as real questions, ending with a question mark.
         - Alternate dense factual sections with reflective, descriptive ones to create rhythm.
-        - Insert musical or silence cues like [pausa musicale] or [breve silenzio] every 150-200
-          characters of speech (about every 10-12 seconds) to break the artificial voice flow —
-          the cues are a REQUIREMENT, place them densely and regularly.
         - Never repeat a sentence or a point already made: every passage adds something new.
         - Speak as if to a single person: conversational and intimate, without imitating human improvisation.
         - Every sentence must be clear and self-contained: a synthetic voice cannot fix ambiguity with intonation.
-        - NO bullet lists, NO numbered lists, NO markdown headings, NO bold, NO emoji, NO links: pure continuous prose with the [markers] only.
+        - NO bullet lists, NO numbered lists, NO markdown headings, NO bold, NO emoji, NO links, NO bracketed cues: pure continuous prose, and let the punctuation do the pacing.
         - Output only the final answer: no explanations, no greetings, no sign-offs.
         """;
 
@@ -146,15 +143,14 @@ internal static class PodcastScript
         return body.Length > 0 ? body : null;
     }
 
-    /// <summary>Act markers in Italian ordinal order, up to the plan's act count ("[PRIMO
-    /// ATTO]" ... "[SESTO ATTO]"). The mixer treats any "[...]" marker as a short pause
-    /// (unrecognized names fall back to a small silence), so extra acts need no mixer change.</summary>
+    /// <summary>Act markers in a language-neutral form ("[ACT 1]" ... "[ACT 6]"): the label is a
+    /// structural token read by the mixer, never spoken, so it must not carry a language. The
+    /// mixer treats any "[...]" marker as a short pause (unrecognized names fall back to a small
+    /// silence), so extra acts need no mixer change.</summary>
     private static string[] ActMarkers(int count)
     {
-        var names = new[] { "primo", "secondo", "terzo", "quarto", "quinto", "sesto" };
-        return names.Take(Math.Clamp(count, 1, names.Length))
-            .Select(n => $"[{n.ToUpperInvariant()} ATTO]")
-            .ToArray();
+        var max = Math.Clamp(count, 1, 6);
+        return Enumerable.Range(1, max).Select(n => $"[ACT {n}]").ToArray();
     }
 
     /// <summary>Writes the short welcome intro announcing the themes the body actually covers
@@ -315,9 +311,9 @@ internal static class PodcastScript
 
     // ── act measurement / extraction (the act markers are the deterministic boundaries) ──
     // The markers are discovered from the body itself, so any number of acts works (the
-    // writer emits "[PRIMO ATTO]" ... "[SESTO ATTO]" deterministically from the plan).
+    // writer emits "[ACT 1]" ... "[ACT 6]" deterministically from the plan).
 
-    private static readonly Regex ActMarkerRegex = new(@"\[[A-Z]+ ATTO\]", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+    private static readonly Regex ActMarkerRegex = new(@"\[ACT\s*\d+\]", RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
     private static string[] ActMarkersIn(string body) =>
         ActMarkerRegex.Matches(body).Select(m => m.Value).Distinct().ToArray();

@@ -14,9 +14,11 @@ MP3 file.
    the topic keywords (auto-translated to English when the topic is not English), the best
    articles are read in full.
 2. **Script**: the LLM writes the episode following the narrative style spec (dramatic arc,
-   acts, hooks, `[pausa musicale]`/`[breve silenzio]` cues every 10–12 seconds, short
-   sentences for the TTS); the per-act lengths are **deterministic** (see below); emoji are
-   removed deterministically.
+   acts, hooks, short sentences for the TTS, and punctuation that does the pacing — the
+   script carries no cues); the per-act lengths are **deterministic** (see below); emoji are
+   removed deterministically. The silences are inserted by the mixer: 0.22 s between
+   sentences, 0.6 s between paragraphs, 1.0 s at an act, so the pacing never depends on the
+   model.
 3. **Audio**: the narration is synthesized sentence by sentence with the shared Kokoro TTS
    engine (AIOrchestrator `KokoroTts`), the CC0 jingle and background loop are decoded and
    resampled with [OwnAudioSharp.Basic](https://github.com/ModernMube/OwnAudioSharp), and the
@@ -95,7 +97,7 @@ generate_podcast(topic, language?, podcastName?, minimizeAcronyms?)
 - `minimizeAcronyms` (optional, default true): the writer expands every acronym/abbreviation
   ("Bitcoin" not "BTC") — TTS engines often mispronounce them.
 
-The script starts with a short introduction announcing the covered themes, then the `[SIGLA]`
+The script starts with a short introduction announcing the covered themes, then the `[JINGLE]`
 marker plays the jingle, then the episode proper, then the host farewell and the closing
 stinger. The audio is saved as an **MP3** together with an **RSS 2.0 feed**
 (iTunes-compatible, one `<item>` per episode) under `/podcast/<podcast-or-topic>/`. Failures

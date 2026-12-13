@@ -77,14 +77,14 @@ if (sampleOut != null)
     Console.WriteLine($"── SAMPLE → {sampleOut} ──");
     var intro = "Welcome to the AgentBridge podcast. Today we explore how artificial intelligence is reshaping the way we work.";
     var body = """
-        [PRIMO ATTO]
-        Imagine walking into your office and finding a colleague who never sleeps, never forgets, and never complains. [pausa musicale]
-        That is the promise of autonomous agents. [breve silenzio]
-        [SECONDO ATTO]
-        They read your documents, answer your calls, and draft your reports. [pausa musicale]
+        [ACT 1]
+        Imagine walking into your office and finding a colleague who never sleeps, never forgets, and never complains.
+        That is the promise of autonomous agents.
+        [ACT 2]
+        They read your documents, answer your calls, and draft your reports.
         All inside a sandbox that cannot be breached.
-        [TERZO ATTO]
-        Because the future is already here. [pausa musicale]
+        [ACT 3]
+        Because the future is already here.
         Running on your own hardware, under your own control.
         """;
     var wav = Path.ChangeExtension(sampleOut, ".wav");
@@ -150,11 +150,11 @@ foreach (var line in result.Split('\n'))
 static void RunSelftest(PodcastTool tool)
 {
     Console.WriteLine("── SELFTEST: deterministic filters ──");
-    var emoji = "Ciao! 👋😀 Benvenuti a \"Il Mio Podcast\" [SIGLA] — 100% bello.";
+    var emoji = "Ciao! 👋😀 Benvenuti a \"Il Mio Podcast\" [JINGLE] — 100% bello.";
     var filtered = PodcastScript.FilterEmoji(emoji);
     Console.WriteLine($"FilterEmoji: '{filtered}'");
     Console.WriteLine($"  emoji gone: {!filtered.Contains("👋") && !filtered.Contains("😀")}");
-    Console.WriteLine($"  markers kept: {filtered.Contains("[SIGLA]")}");
+    Console.WriteLine($"  markers kept: {filtered.Contains("[JINGLE]")}");
     Console.WriteLine($"  quotes kept: {filtered.Contains('\"')}");
 
     Console.WriteLine("── SELFTEST: repetition collapse ──");
@@ -172,12 +172,12 @@ static void RunSelftest(PodcastTool tool)
     Console.WriteLine("── SELFTEST: audio pipeline (intro→jingle→body + ducked bed + MP3) ──");
     var shortIntro = "Benvenuti al Podcast Tool. Oggi parliamo di intelligenza artificiale.";
     var shortBody = """
-        [PRIMO ATTO]
-        It is everywhere, from your phone to your car. [pausa musicale]
-        The story begins with a simple question. [breve silenzio]
-        [SECONDO ATTO]
+        [ACT 1]
+        It is everywhere, from your phone to your car.
+        The story begins with a simple question.
+        [ACT 2]
         And that question changes everything we know.
-        [TERZO ATTO]
+        [ACT 3]
         Because the future is already here.
         """;
     var wav = Path.Combine(Path.GetTempPath(), "podcasttool-selftest.wav");

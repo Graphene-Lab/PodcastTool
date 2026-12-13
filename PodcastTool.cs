@@ -115,7 +115,7 @@ public class PodcastTool : BaseAgentTool, IFileTool
             var date = DateTime.UtcNow.ToString("yyyyMMdd");
             var fileBase = $"{Slug(topic)}-{date}";
 
-            var script = $"{intro}\n\n[SIGLA]\n\n{body}\n\n[OUTRO]\n\n{outro}";
+            var script = $"{intro}\n\n[JINGLE]\n\n{body}\n\n[OUTRO]\n\n{outro}";
             var chars = script.Length;
             var estMinutes = (int)Math.Round(chars / 830.0);   // ~830 chars/min of speech
             var scriptPath = Path.Combine(dir, fileBase + ".md");
